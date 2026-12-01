@@ -67,7 +67,8 @@ export function getRasaBots(): RasaBot[] {
   return bots;
 }
 
-export function getRasaUrlForRequest(headers: Headers, cookies: Map<string, string>): string | null {
+/** The bot for the language a request asks for (cookie, then Accept-Language), else the first one. */
+export function getRasaBotForRequest(headers: Headers, cookies: Map<string, string>): RasaBot | null {
   const bots = getRasaBots();
   if (bots.length === 0) return null;
 
@@ -93,6 +94,9 @@ export function getRasaUrlForRequest(headers: Headers, cookies: Map<string, stri
       }
     }
   }
-  if (!found) found = bots[0];
-  return found?.url ?? null;
+  return found ?? bots[0];
+}
+
+export function getRasaUrlForRequest(headers: Headers, cookies: Map<string, string>): string | null {
+  return getRasaBotForRequest(headers, cookies)?.url ?? null;
 }

@@ -8,7 +8,7 @@ const mapRasaTrackerEventsMock = vi.hoisted(() => vi.fn());
 const publishCommittedHistoryItemsMock = vi.hoisted(() => vi.fn());
 const setCommittedCursorFloorMock = vi.hoisted(() => vi.fn());
 const putUserTokensMock = vi.hoisted(() => vi.fn());
-const getRasaUrlForRequestMock = vi.hoisted(() => vi.fn());
+const getRasaBotForRequestMock = vi.hoisted(() => vi.fn());
 const fetchMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/auth", () => ({ auth: authMock }));
@@ -22,7 +22,7 @@ vi.mock("@/lib/sseBus", () => ({
 }));
 vi.mock("@/lib/userTokenVault", () => ({ putUserTokens: putUserTokensMock }));
 vi.mock("@/lib/rasaConfig", () => ({
-  getRasaUrlForRequest: getRasaUrlForRequestMock,
+  getRasaBotForRequest: getRasaBotForRequestMock,
   withUserBearerHeader: (headers: HeadersInit | undefined, accessToken: string | null | undefined) => {
     const result = new Headers(headers);
     if (accessToken) result.set("Authorization", `Bearer ${accessToken}`);
@@ -59,7 +59,7 @@ beforeEach(() => {
   mapRasaTrackerEventsMock.mockReset();
   publishCommittedHistoryItemsMock.mockReset();
   setCommittedCursorFloorMock.mockReset();
-  getRasaUrlForRequestMock.mockReset();
+  getRasaBotForRequestMock.mockReset();
   fetchMock.mockReset();
   publishCommittedHistoryItemsMock.mockReturnValue(0);
   mapRasaTrackerEventsMock.mockReturnValue([]);
@@ -82,14 +82,14 @@ describe("POST /api/rasa", () => {
 
   it("returns 500 when Rasa URL is not configured", async () => {
     authMock.mockResolvedValue({ accessToken: "tok", user: { id: "u1" } });
-    getRasaUrlForRequestMock.mockReturnValue(null);
+    getRasaBotForRequestMock.mockReturnValue(null);
     const res = await POST(makeRequest({ message: "hello", threadId: 1 }));
     expect(res.status).toBe(500);
   });
 
   it("returns 502 when baseline tracker fetch fails", async () => {
     authMock.mockResolvedValue({ accessToken: "tok", user: { id: "u1" } });
-    getRasaUrlForRequestMock.mockReturnValue("http://rasa:5005");
+    getRasaBotForRequestMock.mockReturnValue({ lang: "cs-cz", url: "http://rasa:5005", label: "Čeština" });
     fetchRasaTrackerEventsMock.mockResolvedValue({ events: [], error: "Rasa down", status: 503 });
 
     const res = await POST(makeRequest({ message: "hello", threadId: 1 }));
@@ -98,7 +98,7 @@ describe("POST /api/rasa", () => {
 
   it("returns ok with publishedMessages on success", async () => {
     authMock.mockResolvedValue({ accessToken: "tok", user: { id: "u1" }, accessTokenExpires: 9999999 });
-    getRasaUrlForRequestMock.mockReturnValue("http://rasa:5005");
+    getRasaBotForRequestMock.mockReturnValue({ lang: "cs-cz", url: "http://rasa:5005", label: "Čeština" });
 
     // baseline tracker
     fetchRasaTrackerEventsMock
@@ -130,7 +130,7 @@ describe("POST /api/rasa", () => {
 
   it("forwards caller metadata and accepts metadata.ui_display_text", async () => {
     authMock.mockResolvedValue({ accessToken: "tok", user: { id: "u1" }, accessTokenExpires: 9999999 });
-    getRasaUrlForRequestMock.mockReturnValue("http://rasa:5005");
+    getRasaBotForRequestMock.mockReturnValue({ lang: "cs-cz", url: "http://rasa:5005", label: "Čeština" });
 
     fetchRasaTrackerEventsMock
       .mockResolvedValueOnce({ events: [], error: undefined, status: 200 })
@@ -173,9 +173,21 @@ describe("POST /api/rasa", () => {
     );
   });
 
+  it("tells Action the language of the bot that hears the message", async () => {
+    authMock.mockResolvedValue({ accessToken: "tok", user: { id: "u1" }, accessTokenExpires: 9999999 });
+    getRasaBotForRequestMock.mockReturnValue({ lang: "cs-cz", url: "http://rasa:5005", label: "Čeština" });
+    fetchRasaTrackerEventsMock.mockResolvedValue({ events: [], error: undefined, status: 200 });
+    fetchMock.mockResolvedValue({ ok: true, status: 200, body: new ReadableStream({ start(c) { c.close(); } }) });
+
+    await POST(makeRequest({ message: "Ukaž DTN", threadId: 1, metadata: { language: "en" } }));
+
+    const init = fetchMock.mock.calls[0]?.[1] as { body?: string };
+    expect(JSON.parse(init.body || "{}").metadata.language).toBe("cs-cz");
+  });
+
   it("seeds the cursor floor from the baseline tracker event count", async () => {
     authMock.mockResolvedValue({ accessToken: "tok", user: { id: "u1" } });
-    getRasaUrlForRequestMock.mockReturnValue("http://rasa:5005");
+    getRasaBotForRequestMock.mockReturnValue({ lang: "cs-cz", url: "http://rasa:5005", label: "Čeština" });
 
     const baselineEvents = [{ event: "session_started" }, { event: "user", text: "prev" }];
     fetchRasaTrackerEventsMock
@@ -199,7 +211,7 @@ describe("POST /api/rasa", () => {
 
   it("reads the tracker (baseline and committed) with the user's own token", async () => {
     authMock.mockResolvedValue({ accessToken: "tok", user: { id: "u1" } });
-    getRasaUrlForRequestMock.mockReturnValue("http://rasa:5005");
+    getRasaBotForRequestMock.mockReturnValue({ lang: "cs-cz", url: "http://rasa:5005", label: "Čeština" });
     fetchRasaTrackerEventsMock.mockResolvedValue({ events: [], error: undefined, status: 200 });
     mapRasaTrackerEventsMock.mockReturnValue([]);
     publishCommittedHistoryItemsMock.mockReturnValue(0);
