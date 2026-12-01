@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getRasaUrlForRequest, withUserBearerHeader } from "@/lib/rasaConfig";
+import { getRasaBotForRequest, withUserBearerHeader } from "@/lib/rasaConfig";
 import { fetchRasaTrackerEvents, mapRasaTrackerEvents } from "@/lib/rasaHistory";
 import { buildRasaSenderId } from "@/lib/rasaSender";
 import { createJob } from "@/lib/jobStore";
@@ -52,8 +52,9 @@ export async function POST(req: NextRequest) {
     const threadId = typeof rawThreadId === "number" && Number.isFinite(rawThreadId) ? rawThreadId : null;
     const senderId = buildRasaSenderId(userSub, threadId);
 
-    const apiUrl = getRasaUrlForRequest(req.headers, new Map(req.cookies.getAll().map(c => [c.name, c.value])));
-    if (!apiUrl) {
+    const bot = getRasaBotForRequest(req.headers, new Map(req.cookies.getAll().map(c => [c.name, c.value])));
+    const apiUrl = bot?.url ?? null;
+    if (!bot || !apiUrl) {
       return new NextResponse("Rasa not configured", {
         status: 500,
         headers: withTraceIdHeaders(undefined, traceId),
@@ -108,8 +109,10 @@ export async function POST(req: NextRequest) {
 
     let rasaStreamRes: Response;
     try {
+      // The bot's language is the one Action answers in: Action serves every bot.
       const requestMetadata: Record<string, unknown> = {
         ...inputMetadata,
+        language: bot.lang,
         ...(callbackUrl ? { callback_url: callbackUrl } : {}),
         ...(traceId ? { trace_id: traceId } : {}),
         ...(uiDisplayText ? { ui_display_text: uiDisplayText } : {}),
