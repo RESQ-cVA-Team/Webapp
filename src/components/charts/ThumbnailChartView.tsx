@@ -28,7 +28,7 @@ import type {
   HistogramChartDTO,
   WaterfallChartDTO,
 } from "@/models/dto/charts";
-import { buildLineChartRows, getSeriesColor } from "@/lib/chart-utils";
+import { buildLineChartRows, getBoxBars, getSeriesColor } from "@/lib/chart-utils";
 
 const THUMBNAIL_MARGIN = { top: 5, right: 10, bottom: 0, left: 10 };
 
@@ -213,18 +213,11 @@ export function ScatterChartThumbnail({ chart }: { chart: ScatterChartDTO }) {
 
 // BOX CHART THUMBNAIL
 export function BoxChartThumbnail({ chart }: { chart: BoxChartDTO }) {
-  const data = chart.data.map((entry) => ({
-    name: entry.name,
-    q1: entry.q1,
-    median: entry.median,
-    q3: entry.q3,
-    min: entry.min,
-    max: entry.max,
-  }));
-
   return (
-      <RCBarChart data={data} margin={THUMBNAIL_MARGIN} responsive={true} style={{ width: '100%', height: '100%', minWidth: 0, minHeight: 0 }}>
-        <Bar dataKey="median" fill="hsl(200, 70%, 50%)" isAnimationActive={false} />
+      <RCBarChart data={getBoxBars(chart.data)} margin={THUMBNAIL_MARGIN} responsive={true} style={{ width: '100%', height: '100%', minWidth: 0, minHeight: 0 }}>
+        <Bar dataKey="base" stackId="box" fill="transparent" isAnimationActive={false} />
+        <Bar dataKey="lower" stackId="box" fill="hsl(200, 70%, 50%)" fillOpacity={0.35} stroke="hsl(200, 70%, 50%)" isAnimationActive={false} />
+        <Bar dataKey="upper" stackId="box" fill="hsl(200, 70%, 50%)" fillOpacity={0.35} stroke="hsl(200, 70%, 50%)" isAnimationActive={false} />
       </RCBarChart>
   );
 }

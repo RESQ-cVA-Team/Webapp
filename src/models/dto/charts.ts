@@ -77,16 +77,11 @@ export interface BoxEntryDTO {
   q1: number;
   median: number;
   q3: number;
-  min: number;
-  max: number;
-  outliers?: number[] | null;
 }
 export interface BoxChartDTO {
   type: Extract<ChartType, "BOX">;
   metadata: ChartMetadata;
   data: BoxEntryDTO[];
-  show_outliers?: boolean;
-  notched?: boolean;
 }
 
 export interface WaterfallStepDTO {
