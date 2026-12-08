@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
 import { Pool } from "pg";
+import { INTERACTION_LOG_MIGRATIONS, migrate } from "@/lib/schemaMigrations";
 import type { RasaHistoryItem } from "@/lib/rasaHistory";
 import type { CollectedServiceSnapshot } from "@/lib/serviceVersionCollector";
 import type { InteractionLogIdentityMode } from "@/lib/interactionLogSettingsStore";
@@ -321,41 +322,19 @@ function getPostgresPool(): Pool {
 }
 
 async function ensurePostgresSchema() {
-  if (globalForInteractionLogStore.interactionLogSchemaPromise) {
-    return globalForInteractionLogStore.interactionLogSchemaPromise;
-  }
-
-  const pool = getPostgresPool();
-  globalForInteractionLogStore.interactionLogSchemaPromise = (async () => {
-    const client = await pool.connect();
-    try {
-      await client.query(`
-        CREATE TABLE IF NOT EXISTS interaction_log_entry (
-          id TEXT PRIMARY KEY,
-          identity_mode TEXT NOT NULL,
-          user_sub TEXT,
-          user_email TEXT,
-          user_name TEXT,
-          user_pseudonym TEXT,
-          thread_id INTEGER,
-          sender_id TEXT NOT NULL UNIQUE,
-          captured_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          source TEXT NOT NULL,
-          trace_id TEXT,
-          history_json JSONB NOT NULL,
-          service_snapshots_json JSONB,
-          expires_at TIMESTAMPTZ NOT NULL
-        )
-      `);
-      await client.query("CREATE INDEX IF NOT EXISTS idx_interaction_log_expires_at ON interaction_log_entry(expires_at)");
-      await client.query("CREATE INDEX IF NOT EXISTS idx_interaction_log_captured_at ON interaction_log_entry(captured_at DESC)");
-      await client.query("CREATE INDEX IF NOT EXISTS idx_interaction_log_user_email ON interaction_log_entry(user_email)");
-    } finally {
-      client.release();
-    }
-  })();
-
+  // A failed run is retried by the next caller.
+  globalForInteractionLogStore.interactionLogSchemaPromise ??= migrate(getPostgresPool(), "interaction_log", INTERACTION_LOG_MIGRATIONS).catch((error: unknown) => {
+    globalForInteractionLogStore.interactionLogSchemaPromise = undefined;
+    throw error;
+  });
   return globalForInteractionLogStore.interactionLogSchemaPromise;
+}
+
+/** Brings the Postgres tables up to date at startup; nothing to do without Postgres. */
+export async function migrateInteractionLogDatabase(): Promise<void> {
+  if (getConfiguredPostgresUrl()) {
+    await ensurePostgresSchema();
+  }
 }
 
 function toIsoString(value: Date | string): string {
