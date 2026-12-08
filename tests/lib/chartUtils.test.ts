@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLineChartRows, getAngelsAwardsConditions, getAngelsAwardsZones } from "@/lib/chart-utils";
+import { buildLineChartRows, getAngelsAwardsConditions, getAngelsAwardsZones, getBoxBars } from "@/lib/chart-utils";
 
 describe("getAngelsAwardsZones", () => {
   it("draws one zone per minimum share, up to the next one", () => {
@@ -66,6 +66,14 @@ describe("buildLineChartRows", () => {
       { bin: "2026-Q2", Cases: 1, Other: null },
       { bin: "2026-Q3", Cases: 0, Other: 4 },
       { bin: "2026-Q4", Cases: null, Other: null },
+    ]);
+  });
+});
+
+describe("getBoxBars", () => {
+  it("stacks a box from q1 to the median and on to q3", () => {
+    expect(getBoxBars([{ name: "2025-Q1", q1: 40, median: 60, q3: 85 }])).toEqual([
+      { name: "2025-Q1", q1: 40, median: 60, q3: 85, base: 40, lower: 20, upper: 25 },
     ]);
   });
 });

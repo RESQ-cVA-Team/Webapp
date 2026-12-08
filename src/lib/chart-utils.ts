@@ -1,5 +1,5 @@
 import type { AngelsAwardsLevel, AngelsAwardsRequirements, ChartSeries } from "@/models/dto/types";
-import type { WaterfallChartDTO } from "@/models/dto/charts";
+import type { BoxEntryDTO, WaterfallChartDTO } from "@/models/dto/charts";
 
 export type ChartPointValue = number | string | null;
 
@@ -193,4 +193,17 @@ export function getWaterfallBars(chart: WaterfallChartDTO): WaterfallBar[] {
     const end = step.is_total ? step.value : start + step.value;
     return [...bars, { label: step.label, start, end, value: end - start, isTotal: step.is_total ?? false }];
   }, []);
+}
+
+export interface BoxBar extends BoxEntryDTO {
+  base: number;
+  lower: number;
+  upper: number;
+}
+
+/** A box as three stacked bars: a hidden one up to q1, then q1 to the
+ * median and the median to q3, so the edge between the two drawn bars is the
+ * median. */
+export function getBoxBars(entries: BoxEntryDTO[]): BoxBar[] {
+  return entries.map((entry) => ({ ...entry, base: entry.q1, lower: entry.median - entry.q1, upper: entry.q3 - entry.median }));
 }
