@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { Pool } from "pg";
+import { INTERACTION_LOG_MIGRATIONS, migrate } from "@/lib/schemaMigrations";
 import { getInteractionLogAllowlistCap, getInteractionLogRetentionCapDays } from "@/lib/interactionLogConfig";
 
 export type InteractionLogMode = "everyone" | "allowlist" | "denylist" | "percentage";
@@ -275,35 +276,19 @@ function getPostgresPool(): Pool {
 }
 
 async function ensurePostgresSchema() {
-  if (globalForInteractionLogSettings.interactionLogSettingsSchemaPromise) {
-    return globalForInteractionLogSettings.interactionLogSettingsSchemaPromise;
-  }
-
-  const pool = getPostgresPool();
-  globalForInteractionLogSettings.interactionLogSettingsSchemaPromise = (async () => {
-    const client = await pool.connect();
-    try {
-      await client.query(`
-        CREATE TABLE IF NOT EXISTS interaction_log_settings (
-          id TEXT PRIMARY KEY,
-          master_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-          mode TEXT NOT NULL DEFAULT 'allowlist',
-          allowlist_emails JSONB NOT NULL DEFAULT '[]',
-          denylist_emails JSONB NOT NULL DEFAULT '[]',
-          sample_percentage INTEGER NOT NULL DEFAULT 0,
-          retention_days INTEGER NOT NULL DEFAULT 30,
-          disclosure_enabled BOOLEAN NOT NULL DEFAULT TRUE,
-          storage_identity_mode TEXT NOT NULL DEFAULT 'identified',
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          updated_by_email TEXT
-        )
-      `);
-    } finally {
-      client.release();
-    }
-  })();
-
+  // A failed run is retried by the next caller.
+  globalForInteractionLogSettings.interactionLogSettingsSchemaPromise ??= migrate(getPostgresPool(), "interaction_log", INTERACTION_LOG_MIGRATIONS).catch((error: unknown) => {
+    globalForInteractionLogSettings.interactionLogSettingsSchemaPromise = undefined;
+    throw error;
+  });
   return globalForInteractionLogSettings.interactionLogSettingsSchemaPromise;
+}
+
+/** Brings the Postgres tables up to date at startup; nothing to do without Postgres. */
+export async function migrateInteractionLogSettingsDatabase(): Promise<void> {
+  if (getConfiguredPostgresUrl()) {
+    await ensurePostgresSchema();
+  }
 }
 
 function toIsoString(value: Date | string): string {

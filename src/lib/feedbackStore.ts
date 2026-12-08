@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
 import { Pool } from "pg";
+import { FEEDBACK_MIGRATIONS, migrate } from "@/lib/schemaMigrations";
 import type { FeedbackRatingValue } from "@/lib/feedbackConfig";
 
 export type FeedbackServiceSnapshot = {
@@ -414,66 +415,19 @@ function getPostgresPool(): Pool {
 }
 
 async function ensurePostgresSchema() {
-  if (globalForFeedbackStore.feedbackPostgresSchemaPromise) {
-    return globalForFeedbackStore.feedbackPostgresSchemaPromise;
-  }
-
-  const pool = getPostgresPool();
-  globalForFeedbackStore.feedbackPostgresSchemaPromise = (async () => {
-    const client = await pool.connect();
-
-    try {
-      await client.query(`
-        CREATE TABLE IF NOT EXISTS message_feedback (
-          id TEXT PRIMARY KEY,
-          user_id TEXT NOT NULL,
-          user_email TEXT,
-          user_name TEXT,
-          thread_id INTEGER NOT NULL,
-          thread_name TEXT,
-          message_key TEXT NOT NULL,
-          message_text TEXT NOT NULL,
-          rating TEXT NOT NULL,
-          detail_text TEXT,
-          include_conversation_context BOOLEAN NOT NULL DEFAULT TRUE,
-          conversation_context_json JSONB,
-          submission_context_json JSONB,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-      `);
-      await client.query("CREATE INDEX IF NOT EXISTS idx_message_feedback_thread_created_at ON message_feedback(thread_id, created_at DESC)");
-      await client.query("CREATE INDEX IF NOT EXISTS idx_message_feedback_rating_created_at ON message_feedback(rating, created_at DESC)");
-      await client.query("CREATE INDEX IF NOT EXISTS idx_message_feedback_user_thread_message ON message_feedback(user_id, thread_id, message_key)");
-
-      await client.query(`
-        CREATE TABLE IF NOT EXISTS feedback_issue_selection (
-          feedback_id TEXT NOT NULL REFERENCES message_feedback(id) ON DELETE CASCADE,
-          tag TEXT NOT NULL,
-          PRIMARY KEY (feedback_id, tag)
-        )
-      `);
-      await client.query("CREATE INDEX IF NOT EXISTS idx_feedback_issue_selection_tag ON feedback_issue_selection(tag)");
-
-      await client.query(`
-        CREATE TABLE IF NOT EXISTS feedback_service_snapshot (
-          id BIGSERIAL PRIMARY KEY,
-          feedback_id TEXT NOT NULL REFERENCES message_feedback(id) ON DELETE CASCADE,
-          service TEXT NOT NULL,
-          version TEXT,
-          commit_sha TEXT,
-          image_tag TEXT,
-          model_name TEXT,
-          metadata_json JSONB
-        )
-      `);
-      await client.query("CREATE INDEX IF NOT EXISTS idx_feedback_service_snapshot_service ON feedback_service_snapshot(service)");
-    } finally {
-      client.release();
-    }
-  })();
-
+  // A failed run is retried by the next caller.
+  globalForFeedbackStore.feedbackPostgresSchemaPromise ??= migrate(getPostgresPool(), "feedback", FEEDBACK_MIGRATIONS).catch((error: unknown) => {
+    globalForFeedbackStore.feedbackPostgresSchemaPromise = undefined;
+    throw error;
+  });
   return globalForFeedbackStore.feedbackPostgresSchemaPromise;
+}
+
+/** Brings the Postgres tables up to date at startup; nothing to do without Postgres. */
+export async function migrateFeedbackDatabase(): Promise<void> {
+  if (getConfiguredPostgresUrl()) {
+    await ensurePostgresSchema();
+  }
 }
 
 function toIsoString(value: Date | string): string {
