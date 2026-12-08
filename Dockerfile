@@ -4,7 +4,7 @@ WORKDIR /app
 
 RUN corepack enable
 
-COPY package.json pnpm-lock.yaml VERSION ./
+COPY package.json pnpm-lock.yaml ./
 
 RUN pnpm install --frozen-lockfile
 
@@ -19,7 +19,6 @@ WORKDIR /app
 # OS packages get security patches independently of the pinned image tag.
 RUN apk --no-cache upgrade
 
-ARG WEBAPP_VERSION=""
 ARG WEBAPP_COMMIT_SHA=""
 ARG WEBAPP_IMAGE_TAG=""
 ARG WEBAPP_BUILD_DATE=""
@@ -40,12 +39,10 @@ COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/src/shared/SSOT ./src/shared/SSOT
 
-ENV WEBAPP_VERSION=${WEBAPP_VERSION}
 ENV WEBAPP_COMMIT_SHA=${WEBAPP_COMMIT_SHA}
 ENV WEBAPP_IMAGE_TAG=${WEBAPP_IMAGE_TAG}
 ENV WEBAPP_BUILD_DATE=${WEBAPP_BUILD_DATE}
 
-LABEL org.opencontainers.image.version=${WEBAPP_VERSION}
 LABEL org.opencontainers.image.revision=${WEBAPP_COMMIT_SHA}
 LABEL org.opencontainers.image.created=${WEBAPP_BUILD_DATE}
 
