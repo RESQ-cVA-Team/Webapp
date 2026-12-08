@@ -14,6 +14,7 @@ import { WaterfallChartView } from "@/components/charts/WaterfallChartView";
 import { BoxChartView } from "@/components/charts/BoxChartView";
 import type { StatisticalTestResultDTO } from "@/models/dto/response";
 import { MannWhitneyUView } from "@/components/charts/MannWhitneyUView";
+import { ChartBoundary, ChartNotDrawn } from "@/components/charts/ChartBoundary";
 import { useTranslation } from 'react-i18next';
 import { useThread } from "@/components/ThreadContext";
 import { resolveEffectiveVisualizationSelection } from "@/components/ui/windows/visualizationSelection";
@@ -63,7 +64,13 @@ export default function VisualizationWindow() {
     }
     const result = stats[activeStatIndex];
     if (result.test_type === 'MANN_WHITNEY_U_TEST') {
-      return <div className="relative h-full w-full overflow-auto p-4"><MannWhitneyUView result={result} /></div>;
+      return (
+        <div className="relative h-full w-full overflow-auto p-4">
+          <ChartBoundary key={`${visualization.trace_id ?? ""}-stat-${activeStatIndex}`}>
+            <MannWhitneyUView result={result} />
+          </ChartBoundary>
+        </div>
+      );
     }
     return (
       <div className="relative h-full w-full overflow-auto p-4">
@@ -127,9 +134,11 @@ export default function VisualizationWindow() {
     content = <WaterfallChartView chart={chart} />;
   }
 
-  if (!content) {
-    return null;
-  }
-
-  return <div className="relative h-full w-full min-h-0 min-w-0 overflow-hidden">{content}</div>;
+  return (
+    <div className="relative h-full w-full min-h-0 min-w-0 overflow-hidden">
+      <ChartBoundary key={`${visualization.trace_id ?? ""}-chart-${activeChartIndex}`}>
+        {content ?? <ChartNotDrawn type={String(chart.type)} />}
+      </ChartBoundary>
+    </div>
+  );
 }

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import '@/i18n';
 import { ChartThumbnail } from "@/components/ui/chart-thumbnail";
 import { MannWhitneyUThumbnail } from "@/components/charts/MannWhitneyUThumbnailView";
+import { ChartBoundary } from "@/components/charts/ChartBoundary";
 import { useThread } from "@/components/ThreadContext";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "../tooltip";
 
@@ -256,7 +257,9 @@ const chartRefs = useRef<Record<string, HTMLDivElement | null>>({});
                           <div className="flex min-h-0 w-full min-w-0 flex-1 items-center justify-center overflow-hidden">
                             <div className="w-full h-full min-w-0 min-h-0">
                               {item.test_type === 'MANN_WHITNEY_U_TEST' ? (
-                                <MannWhitneyUThumbnail result={item} />
+                                <ChartBoundary compact>
+                                  <MannWhitneyUThumbnail result={item} />
+                                </ChartBoundary>
                               ) : (
                                 <div className="flex h-full w-full items-center justify-center rounded-lg border bg-muted/30 p-3 text-center">
                                   <div>
