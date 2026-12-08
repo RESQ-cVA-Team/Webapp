@@ -50,12 +50,15 @@ The dev container definition is in `.devcontainer/Dockerfile`.
 
 ## Production (Workflow-built image)
 
-GitHub workflows build and publish Webapp images to GHCR.
+CI builds an image for every commit on `main` once its tests pass, and Trivy scans it. A release tag `vX.Y.Z` gives that same image the version; nothing is rebuilt.
 
-Typical tags:
+Tags:
 
-- `ghcr.io/<org>/webapp:latest`
-- `ghcr.io/<org>/webapp:<git-sha>`
+- `ghcr.io/<org>/webapp:X.Y.Z`: a release
+- `ghcr.io/<org>/webapp:sha-<commit>`: the build of one commit
+- `ghcr.io/<org>/webapp:main`: the latest build of `main`
+
+The deployment sets `WEBAPP_VERSION` to the release it runs; `/version` reports it with the commit and build date baked into the image.
 
 Run example:
 
@@ -69,5 +72,5 @@ docker run --rm -p 3000:3000 \
   -e RASA_URL_LIST=en=http://rasa:5005 \
   -e ACTION_CLIENT_ID=<action-client-id> \
   -e RASA_PROXY_TARGETS='{"graphql":"https://<host>","analytics":"https://<host>"}' \
-  ghcr.io/<org>/webapp:latest
+  ghcr.io/<org>/webapp:X.Y.Z
 ```
